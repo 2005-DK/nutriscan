@@ -1,10 +1,10 @@
-# 🍕 NutriScan – IA de reconnaissance de repas
+# NutriScan – IA de reconnaissance de repas
 
-> Prends ton plat en photo : l'IA reconnaît le plat et estime ses **calories, protéines, glucides et lipides**.
+> À partir d'une simple photo de repas, l'IA reconnaît le plat et estime ses **calories, protéines, glucides et lipides**.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen)
 
-## 🎯 Résultats
+## Résultats
 
 | Époque | Précision (jeu de test) |
 |---|---|
@@ -26,10 +26,10 @@ Exemple de réponse de l'API :
 }
 ```
 
-## 🧠 Comment ça marche
+## Fonctionnement
 
 ```
-📷 Photo  ──>  🧠 EfficientNet-B0 (PyTorch)  ──>  🍽️ Plat reconnu  ──>  📊 Table nutritionnelle  ──>  JSON
+Photo  ->  EfficientNet-B0 (PyTorch)  ->  Plat reconnu  ->  Table nutritionnelle  ->  Réponse JSON
 ```
 
 1. **Données** : 10 classes du dataset [Food-101](https://data.vision.ee.ethz.ch/cvl/datasets_extra/food-101/) (7 500 images d'entraînement, 2 500 de test).
@@ -39,7 +39,7 @@ Exemple de réponse de l'API :
 
 Plats reconnus : pizza, hamburger, frites, sushi, steak, omelette, salade César, spaghetti bolognaise, riz cantonais, ailes de poulet.
 
-## 🚀 Lancer le projet
+## Installation et lancement
 
 ```bash
 pip install -r requirements.txt
@@ -47,15 +47,15 @@ python train.py                 # entraîne le modèle -> nutriscan_model.pt (GP
 uvicorn main:app --port 8000    # lance l'API
 ```
 
-Puis ouvrir **http://localhost:8000/docs** et tester la route `POST /analyser` avec une photo.
+Ouvrir ensuite **http://localhost:8000/docs** et tester la route `POST /analyser` avec une photo.
 
 | Route | Description |
 |---|---|
 | `GET /` | Accueil |
 | `GET /plats` | Liste des plats reconnus |
-| `POST /analyser` | Envoie une photo → plat + calories + macros |
+| `POST /analyser` | Envoi d'une photo → plat + calories + macros |
 
-## 📁 Structure
+## Structure du projet
 
 ```
 nutriscan/
@@ -65,19 +65,19 @@ nutriscan/
 └── README.md
 ```
 
-## 🛣️ Prochaines étapes
+## Prochaines étapes
 
 - [ ] Étendre aux 101 plats de Food-101 + plats du quotidien
 - [ ] Estimation de la portion à partir de l'image
 - [ ] Application mobile **Flutter**
 - [ ] Déploiement en ligne (Docker + Hugging Face Spaces / Render)
 
-## ⚠️ Limites
+## Limites
 
 Les valeurs nutritionnelles sont des **estimations moyennes** pour une portion standard : elles ne remplacent pas un avis médical ou diététique.
 
-## 👤 Auteur
+## Auteur
 
-**Dosseh APETI** – Bachelor 3 Développeur de solutions numériques (ESIEE-IT / Coding Factory)
-🔎 À la recherche d'une **alternance en IA / développement full-stack – septembre 2027**
+**Dosseh APETI** – Bachelor 3 Développeur de solutions numériques (ESIEE-IT / Coding Factory)  
+À la recherche d'une **alternance en IA / développement full-stack – septembre 2027**  
 [LinkedIn](https://www.linkedin.com/in/dosseh-apeti/) · [GitHub](https://github.com/2005-DK)
