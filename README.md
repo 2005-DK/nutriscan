@@ -1,0 +1,83 @@
+# 🍕 NutriScan – IA de reconnaissance de repas
+
+> Prends ton plat en photo : l'IA reconnaît le plat et estime ses **calories, protéines, glucides et lipides**.
+
+![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen)
+
+## 🎯 Résultats
+
+| Époque | Précision (jeu de test) |
+|---|---|
+| 1 | 90,5 % |
+| 2 | 91,4 % |
+| 3 | **93,9 %** |
+
+Évalué sur **2 500 images jamais vues** pendant l'entraînement (10 classes de Food-101).
+
+Exemple de réponse de l'API :
+
+```json
+{
+  "plat": "Steak de boeuf",
+  "confiance": 97.8,
+  "portion_g": 150,
+  "nutrition": { "calories_kcal": 300, "proteines_g": 42.0, "glucides_g": 0.0, "lipides_g": 15.0 },
+  "autres_possibilites": [ ... ]
+}
+```
+
+## 🧠 Comment ça marche
+
+```
+📷 Photo  ──>  🧠 EfficientNet-B0 (PyTorch)  ──>  🍽️ Plat reconnu  ──>  📊 Table nutritionnelle  ──>  JSON
+```
+
+1. **Données** : 10 classes du dataset [Food-101](https://data.vision.ee.ethz.ch/cvl/datasets_extra/food-101/) (7 500 images d'entraînement, 2 500 de test).
+2. **Modèle** : *transfer learning* – EfficientNet-B0 pré-entraîné sur ImageNet, dernière couche remplacée et fine-tuning complet (Adam, lr 1e-3, 3 époques, GPU T4 sur Google Colab, ~5 min).
+3. **Nutrition** : valeurs moyennes pour 100 g inspirées de la table **Ciqual (ANSES)**, rapportées à une portion standard.
+4. **API** : **FastAPI** avec validation des entrées, gestion d'erreurs et documentation **Swagger** automatique.
+
+Plats reconnus : pizza, hamburger, frites, sushi, steak, omelette, salade César, spaghetti bolognaise, riz cantonais, ailes de poulet.
+
+## 🚀 Lancer le projet
+
+```bash
+pip install -r requirements.txt
+python train.py                 # entraîne le modèle -> nutriscan_model.pt (GPU recommandé)
+uvicorn main:app --port 8000    # lance l'API
+```
+
+Puis ouvrir **http://localhost:8000/docs** et tester la route `POST /analyser` avec une photo.
+
+| Route | Description |
+|---|---|
+| `GET /` | Accueil |
+| `GET /plats` | Liste des plats reconnus |
+| `POST /analyser` | Envoie une photo → plat + calories + macros |
+
+## 📁 Structure
+
+```
+nutriscan/
+├── train.py           # entraînement du modèle (transfer learning)
+├── main.py            # API FastAPI
+├── requirements.txt
+└── README.md
+```
+
+## 🛣️ Prochaines étapes
+
+- [ ] Étendre aux 101 plats de Food-101 + plats du quotidien
+- [ ] Estimation de la portion à partir de l'image
+- [ ] Application mobile **Flutter**
+- [ ] Déploiement en ligne (Docker + Hugging Face Spaces / Render)
+
+## ⚠️ Limites
+
+Les valeurs nutritionnelles sont des **estimations moyennes** pour une portion standard : elles ne remplacent pas un avis médical ou diététique.
+
+## 👤 Auteur
+
+**Dosseh APETI** – Bachelor 3 Développeur de solutions numériques (ESIEE-IT / Coding Factory)
+🔎 À la recherche d'une **alternance en IA / développement full-stack – septembre 2027**
+[LinkedIn](https://www.linkedin.com/in/dosseh-apeti/) · [GitHub](https://github.com/2005-DK)
