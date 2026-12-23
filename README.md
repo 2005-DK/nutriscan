@@ -1,6 +1,6 @@
-# NutriScan – IA de reconnaissance de repas
+# NutriScan – Estimer les calories d'un plat à partir d'une photo
 
-> À partir d'une simple photo de repas, l'IA reconnaît le plat et estime ses **calories, protéines, glucides et lipides**.
+> Une IA de vision par ordinateur reconnaît le plat sur la photo, puis estime ses **calories, protéines, glucides et lipides**.
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen)
 
