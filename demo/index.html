@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NutriScan – Estimation des calories par vision par ordinateur</title>
+<meta name="description" content="NutriScan reconnaît un plat sur une photo (EfficientNet-B0, 93,9 % de précision) et estime ses calories et macronutriments, directement dans le navigateur. Projet de Dosseh APETI.">
+<meta property="og:title" content="NutriScan – les calories d'un plat à partir d'une photo">
+<meta property="og:description" content="Démo de vision par ordinateur : EfficientNet-B0, PyTorch, ONNX Runtime Web. Projet de Dosseh APETI.">
+<meta property="og:image" content="https://apeti-nutriscan.static.hf.space/exemple_pizza.jpg">
+<meta property="og:url" content="https://huggingface.co/spaces/APETI/nutriscan">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1f3a'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%2314b8a6' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%2314b8a6'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --navy:#0b1f3a; --navy-2:#13294b; --teal:#14b8a6; --teal-d:#0d9488; --teal-l:#ccfbf1;
+    --bg:#f6f8fb; --card:#ffffff; --txt:#0f172a; --txt-2:#334155; --mute:#64748b; --line:#e5e9f0;
+    --amber:#b45309; --amber-bg:#fffbeb; --amber-line:#fde68a;
+    --p:#3b82f6; --g:#f59e0b; --l:#ef4444;
+    --r:16px; --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.06);
+  }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--txt); -webkit-font-smoothing:antialiased; line-height:1.5; }
+  a { color:inherit; }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 20px; }
+  .hidden { display:none !important; }
+
+  /* Navigation */
+  nav { position:sticky; top:0; z-index:10; background:rgba(11,31,58,.92); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,.06); }
+  nav .wrap { display:flex; align-items:center; justify-content:space-between; height:60px; }
+  .brand { display:flex; align-items:center; gap:10px; color:#fff; text-decoration:none; font-weight:700; font-size:17px; letter-spacing:-.2px; }
+  .brand svg { width:28px; height:28px; }
+  .links { display:flex; align-items:center; gap:26px; }
+  .links a { color:#cbd5e1; text-decoration:none; font-size:14px; font-weight:500; }
+  .links a:hover { color:#fff; }
+  .links .gh { color:#fff; border:1px solid rgba(255,255,255,.2); padding:7px 14px; border-radius:9px; }
+  .links .gh:hover { border-color:var(--teal); }
+  @media (max-width:720px) { .links a:not(.gh) { display:none; } }
+
+  /* En-tête */
+  .hero { background:radial-gradient(1200px 400px at 85% -10%, rgba(20,184,166,.22), transparent 60%), var(--navy); color:#fff; padding:64px 0 120px; }
+  .eyebrow { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:600; color:#5eead4; background:rgba(20,184,166,.12); border:1px solid rgba(20,184,166,.3); padding:5px 12px; border-radius:999px; }
+  .eyebrow i { width:6px; height:6px; border-radius:50%; background:var(--teal); display:inline-block; }
+  h1 { font-size:clamp(32px, 5vw, 52px); line-height:1.08; letter-spacing:-1.2px; margin:0 0 16px; font-weight:800; max-width:760px; }
+  h1 span { color:var(--teal); }
+  .lead { font-size:18px; color:#cbd5e1; max-width:640px; margin:0; }
+  .stats { display:grid; grid-template-columns:repeat(4, auto); justify-content:start; gap:12px 44px; margin-top:36px; }
+  .stat b { display:block; font-size:28px; font-weight:800; letter-spacing:-.5px; }
+  .stat span { font-size:13.5px; color:#94a3b8; }
+  @media (max-width:720px) { .stats { grid-template-columns:repeat(2, 1fr); } .hero { padding:44px 0 110px; } }
+
+  /* Démo */
+  .demo { margin-top:-76px; display:grid; grid-template-columns:1.05fr 1fr; gap:20px; }
+  @media (max-width:880px) { .demo { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); padding:24px; }
+  .card-h { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .card-h h2 { margin:0; font-size:15px; font-weight:700; letter-spacing:-.1px; }
+  .step { display:inline-flex; width:22px; height:22px; border-radius:7px; background:var(--navy); color:#fff; font-size:12px; font-weight:700; align-items:center; justify-content:center; margin-right:9px; }
+  .pill { font-size:12px; font-weight:600; color:var(--teal-d); background:#f0fdfa; border:1px solid #99f6e4; padding:3px 10px; border-radius:999px; white-space:nowrap; }
+  .pill.wait { color:var(--mute); background:#f1f5f9; border-color:var(--line); }
+
+  #drop { position:relative; border:1.5px dashed #cbd5e1; border-radius:12px; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; text-align:center; cursor:pointer; overflow:hidden; background:#f8fafc; transition:border-color .2s, background .2s; outline:none; }
+  #drop:hover, #drop:focus-visible, #drop.over { border-color:var(--teal); background:#f0fdfa; }
+  #drop img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .drop-in { padding:24px; color:var(--mute); font-size:14px; }
+  .drop-in svg { width:42px; height:42px; color:var(--teal); margin-bottom:10px; }
+  .drop-in b { display:block; color:var(--txt); font-size:16px; margin-bottom:4px; }
+  .scan { position:absolute; left:0; right:0; height:3px; background:linear-gradient(90deg, transparent, var(--teal), transparent); box-shadow:0 0 18px var(--teal); top:0; animation:scan 1s ease-in-out infinite alternate; }
+  @keyframes scan { to { top:calc(100% - 3px); } }
+  .change { position:absolute; right:10px; bottom:10px; background:rgba(15,23,42,.72); color:#fff; font-size:12.5px; font-weight:600; padding:6px 11px; border-radius:8px; }
+
+  .ex-t { font-size:12.5px; font-weight:600; color:var(--mute); text-transform:uppercase; letter-spacing:.6px; margin:18px 0 10px; }
+  .examples { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; }
+  .ex { border:1px solid var(--line); background:#fff; border-radius:10px; padding:0; overflow:hidden; cursor:pointer; text-align:left; font:inherit; transition:transform .15s, border-color .15s, box-shadow .15s; }
+  .ex:hover { transform:translateY(-2px); border-color:var(--teal); box-shadow:0 6px 16px rgba(15,23,42,.08); }
+  .ex img { display:block; width:100%; aspect-ratio:1; object-fit:cover; }
+  .ex span { display:block; font-size:12.5px; font-weight:600; padding:7px 9px; color:var(--txt-2); }
+
+  .load { margin-top:16px; }
+  .load .bar { height:6px; background:#eef2f7; border-radius:99px; overflow:hidden; }
+  .load .bar i { display:block; height:100%; width:0; background:var(--teal); border-radius:99px; transition:width .2s; }
+  .load p { margin:6px 0 0; font-size:12.5px; color:var(--mute); }
+  #status { font-size:12.5px; color:var(--mute); margin-top:12px; min-height:18px; }
+  .err { color:#b91c1c; font-weight:500; }
+  #loadtxt .btn2 { margin-left:6px; padding:5px 11px; font-size:12.5px; }
+
+  /* Résultat */
+  .empty { height:100%; min-height:320px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:var(--mute); padding:20px; }
+  .empty svg { width:48px; height:48px; color:#cbd5e1; margin-bottom:12px; }
+  .empty b { color:var(--txt); font-size:15.5px; margin-bottom:4px; }
+  .empty .list { margin-top:16px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:380px; }
+  .empty .list span { font-size:12px; background:#f1f5f9; color:var(--txt-2); padding:3px 9px; border-radius:999px; }
+
+  .r-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  .r-name { font-size:28px; font-weight:800; letter-spacing:-.6px; margin:0; line-height:1.15; }
+  .r-sub { font-size:13.5px; color:var(--mute); margin:4px 0 0; }
+  .conf { text-align:center; flex:none; }
+  .ring { width:64px; height:64px; }
+  .ring circle { fill:none; stroke-width:6; }
+  .ring .bg { stroke:#eef2f7; } .ring .fg { stroke:var(--teal); stroke-linecap:round; transform:rotate(-90deg); transform-origin:50% 50%; transition:stroke-dashoffset .6s ease; }
+  .ring text { font-size:15px; font-weight:700; fill:var(--txt); text-anchor:middle; dominant-baseline:central; }
+  .conf small { display:block; font-size:11px; color:var(--mute); margin-top:2px; }
+
+  .kcal { display:flex; align-items:baseline; gap:8px; margin:20px 0 4px; }
+  .kcal b { font-size:46px; font-weight:800; letter-spacing:-1.5px; line-height:1; color:var(--navy); }
+  .kcal span { font-size:16px; font-weight:600; color:var(--mute); }
+  .portion { font-size:13px; color:var(--mute); margin:0 0 18px; }
+  .energy { display:flex; height:10px; border-radius:99px; overflow:hidden; background:#eef2f7; margin-bottom:14px; }
+  .energy i { display:block; height:100%; transition:width .6s ease; }
+  .macros { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .macro { border:1px solid var(--line); border-radius:12px; padding:11px 12px; }
+  .macro .k { display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--mute); font-weight:500; }
+  .macro .k i { width:8px; height:8px; border-radius:3px; display:inline-block; }
+  .macro .v { font-size:19px; font-weight:700; margin-top:3px; letter-spacing:-.3px; }
+  .macro .v { white-space:nowrap; }
+  .macro .v small { font-size:12px; color:var(--mute); font-weight:500; margin-left:4px; }
+  @media (max-width:520px) {
+    .macro { padding:10px; } .macro .v { font-size:17px; }
+    .macro .v small { display:block; margin:1px 0 0; }
+    .ex span { font-size:11.5px; padding:6px 7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .card { padding:18px; }
+  }
+
+  .alts { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); }
+  .alts h3 { margin:0 0 10px; font-size:12.5px; font-weight:600; color:var(--mute); text-transform:uppercase; letter-spacing:.6px; }
+  .alt { display:grid; grid-template-columns:1fr 60px; gap:4px 10px; align-items:center; font-size:13.5px; margin-bottom:9px; }
+  .alt .t { height:6px; background:#eef2f7; border-radius:99px; overflow:hidden; grid-column:1 / -1; }
+  .alt .t i { display:block; height:100%; background:var(--teal); border-radius:99px; width:0; transition:width .6s ease; }
+  .alt:not(:first-of-type) .t i { background:#94a3b8; }
+  .alt .pc { text-align:right; color:var(--mute); font-variant-numeric:tabular-nums; }
+
+  .note { display:flex; gap:10px; align-items:flex-start; background:var(--amber-bg); border:1px solid var(--amber-line); color:var(--amber); padding:11px 13px; border-radius:11px; font-size:13px; margin-top:14px; }
+  .note svg { width:18px; height:18px; flex:none; margin-top:1px; }
+  .noplat { min-height:320px; display:flex; flex-direction:column; justify-content:center; }
+  .noplat .ic { width:52px; height:52px; border-radius:14px; background:#fef2f2; color:#dc2626; display:flex; align-items:center; justify-content:center; margin-bottom:14px; }
+  .noplat .ic svg { width:26px; height:26px; }
+  .noplat h3 { margin:0 0 6px; font-size:24px; letter-spacing:-.4px; }
+  .noplat p { margin:0; color:var(--txt-2); font-size:14.5px; }
+  .fscore { margin:20px 0 0; border:1px solid var(--line); border-radius:12px; padding:13px 14px; }
+  .fscore .row { display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:var(--txt-2); margin-bottom:8px; }
+  .fscore .row b { color:#dc2626; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #res, #pasplat { scroll-margin-top:76px; }
+  .fscore .track { position:relative; height:8px; background:#eef2f7; border-radius:99px; }
+  .fscore .track i { display:block; height:100%; width:0; background:#f87171; border-radius:99px; transition:width .6s ease; }
+  .fscore .seuil { position:absolute; left:10%; top:-4px; bottom:-4px; width:2px; background:var(--navy); border-radius:2px; }
+  .fscore small { display:block; margin-top:7px; font-size:12px; color:var(--mute); }
+  .tips { margin-top:16px; background:#f8fafc; border-radius:12px; padding:13px 16px; }
+  .tips h4 { margin:0 0 6px; font-size:12.5px; font-weight:600; color:var(--mute); text-transform:uppercase; letter-spacing:.6px; }
+  .tips ul { margin:0; padding-left:18px; font-size:13.5px; color:var(--txt-2); }
+  .tips li { margin-bottom:3px; }
+  .np-act { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .btn2 { font:inherit; font-size:13.5px; font-weight:600; padding:9px 14px; border-radius:9px; border:1px solid var(--line); background:#fff; color:var(--txt); cursor:pointer; transition:border-color .15s, background .15s; }
+  .btn2:hover { border-color:var(--teal); }
+  .btn2.pri { background:var(--navy); border-color:var(--navy); color:#fff; }
+  .btn2.pri:hover { background:var(--navy-2); }
+
+  /* Sections */
+  section.blk { padding:72px 0 0; }
+  .kicker { font-size:13px; font-weight:700; color:var(--teal-d); text-transform:uppercase; letter-spacing:1px; }
+  .blk h2 { font-size:clamp(24px, 3.2vw, 32px); letter-spacing:-.7px; margin:8px 0 10px; }
+  .blk .sub { color:var(--mute); font-size:16px; max-width:680px; margin:0 0 28px; }
+  .pipe { display:grid; grid-template-columns:repeat(4, 1fr); gap:16px; counter-reset:s; }
+  @media (max-width:880px) { .pipe { grid-template-columns:repeat(2, 1fr); } }
+  @media (max-width:520px) { .pipe { grid-template-columns:1fr; } }
+  .pst { position:relative; background:var(--card); border:1px solid var(--line); border-radius:var(--r); padding:20px; box-shadow:var(--shadow); }
+  .pst .n { font-size:12px; font-weight:700; color:var(--teal-d); background:#f0fdfa; border-radius:7px; padding:3px 8px; }
+  .pst h3 { font-size:16px; margin:12px 0 6px; letter-spacing:-.2px; }
+  .pst p { font-size:13.5px; color:var(--txt-2); margin:0; }
+  .pst code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; background:#f1f5f9; padding:1px 5px; border-radius:5px; }
+
+  .model { display:grid; grid-template-columns:1.3fr 1fr; gap:20px; }
+  @media (max-width:880px) { .model { grid-template-columns:1fr; } }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td { padding:11px 0; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td:first-child { color:var(--mute); width:38%; padding-right:16px; }
+  td b { font-weight:600; }
+  .acc { font-size:56px; font-weight:800; letter-spacing:-2px; color:var(--navy); line-height:1; margin:6px 0 4px; }
+  .acc-sub { color:var(--mute); font-size:14px; margin:0 0 20px; }
+  .stack { display:flex; flex-wrap:wrap; gap:8px; }
+  .stack span { font-size:13px; font-weight:600; color:var(--txt-2); background:#f1f5f9; border:1px solid var(--line); padding:5px 11px; border-radius:8px; }
+  .lim { margin:18px 0 0; padding-left:18px; color:var(--txt-2); font-size:13.5px; }
+  .lim li { margin-bottom:6px; }
+
+  /* Auteur */
+  .author { margin:72px 0 0; background:var(--navy); color:#fff; border-radius:20px; padding:36px; display:flex; align-items:center; justify-content:space-between; gap:24px; flex-wrap:wrap; background-image:radial-gradient(600px 200px at 100% 0%, rgba(20,184,166,.25), transparent 70%); }
+  .author h2 { margin:0 0 6px; font-size:24px; letter-spacing:-.4px; }
+  .author p { margin:0; color:#cbd5e1; max-width:560px; font-size:15px; }
+  .author .cta { display:flex; gap:10px; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; gap:8px; text-decoration:none; font-weight:600; font-size:14px; padding:11px 18px; border-radius:10px; transition:background .15s, border-color .15s; }
+  .btn svg { width:17px; height:17px; }
+  .btn.pri { background:var(--teal); color:#042f2e; }
+  .btn.pri:hover { background:#2dd4bf; }
+  .btn.sec { border:1px solid rgba(255,255,255,.25); color:#fff; }
+  .btn.sec:hover { border-color:var(--teal); }
+  footer { padding:28px 0 36px; color:var(--mute); font-size:13px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  footer a { color:var(--txt-2); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#13294b"/><circle cx="16" cy="16" r="8" fill="none" stroke="#14b8a6" stroke-width="3"/><circle cx="16" cy="16" r="2.5" fill="#14b8a6"/></svg>
+      NutriScan
+    </a>
+    <div class="links">
+      <a href="#demo">Démo</a>
+      <a href="#fonctionnement">Fonctionnement</a>
+      <a href="#modele">Modèle</a>
+      <a class="gh" href="https://github.com/2005-DK/nutriscan" target="_blank" rel="noopener">Code source</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>Les calories d'un plat, <span>à partir d'une simple photo.</span></h1>
+    <p class="lead">NutriScan reconnaît le plat grâce à un réseau de neurones entraîné avec PyTorch, puis estime ses calories et ses macronutriments. Tout s'exécute dans votre navigateur.</p>
+    <div class="stats">
+      <div class="stat"><b>93,9 %</b><span>de précision sur 2 500 photos de test</span></div>
+      <div class="stat"><b>10</b><span>plats reconnus</span></div>
+      <div class="stat"><b>&lt; 1 s</b><span>par analyse</span></div>
+      <div class="stat"><b>100 %</b><span>local, aucune photo envoyée</span></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="demo" id="demo">
+    <section class="card">
+      <div class="card-h">
+        <h2><span class="step">1</span>Votre photo</h2>
+        <span class="pill wait" id="pill">Chargement du modèle</span>
+      </div>
+      <div id="drop" tabindex="0" role="button" aria-label="Choisir une photo de plat">
+        <div class="drop-in" id="dropin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg>
+          <b>Déposez une photo de plat</b>
+          Cliquez pour choisir, glissez-déposez ou collez une image (JPG, PNG)
+        </div>
+        <img id="preview" class="hidden" alt="Photo analysée">
+        <div class="scan hidden" id="scan"></div>
+        <span class="change hidden" id="change">Changer de photo</span>
+      </div>
+      <input id="file" type="file" accept="image/*" class="hidden">
+
+      <div class="ex-t">Ou essayez un exemple (dont une photo sans plat)</div>
+      <div class="examples">
+        <button class="ex" data-src="exemple_pizza.jpg"><img src="exemple_pizza.jpg" alt="Pizza" loading="lazy"><span>Pizza</span></button>
+        <button class="ex" data-src="exemple_steak.jpg"><img src="exemple_steak.jpg" alt="Steak" loading="lazy"><span>Steak</span></button>
+        <button class="ex" data-src="exemple_sushi.jpg"><img src="exemple_sushi.jpg" alt="Sushi" loading="lazy"><span>Sushi</span></button>
+        <button class="ex" data-src="exemple_chien.jpg"><img src="exemple_chien.jpg" alt="Chien" loading="lazy"><span>Chien</span></button>
+      </div>
+
+      <div class="load" id="load">
+        <div class="bar"><i id="loadbar"></i></div>
+        <p id="loadtxt">Téléchargement du modèle (19 Mo, une seule fois)…</p>
+      </div>
+      <div id="status"></div>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <div class="card-h">
+        <h2><span class="step">2</span>Résultat</h2>
+        <span class="pill hidden" id="time"></span>
+      </div>
+
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+        <b>En attente d'une photo</b>
+        Le plat, les calories et les macronutriments s'afficheront ici.
+        <div class="list"><span>Pizza</span><span>Hamburger</span><span>Frites</span><span>Sushi</span><span>Steak</span><span>Omelette</span><span>Salade César</span><span>Spaghetti bolognaise</span><span>Riz cantonais</span><span>Ailes de poulet</span></div>
+      </div>
+
+      <div class="noplat hidden" id="pasplat">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>
+        <h3>Aucun plat détecté</h3>
+        <p>Cette photo ne semble pas montrer de nourriture. Pour ne pas afficher un résultat faux, NutriScan ne calcule aucune calorie.</p>
+        <div class="fscore">
+          <div class="row"><span>Probabilité qu'il s'agisse de nourriture</span><b id="fpc"></b></div>
+          <div class="track"><i id="fbar"></i><span class="seuil" title="Seuil de décision : 10 %"></span></div>
+          <small>Seuil de décision : 10 %</small>
+        </div>
+        <div class="tips">
+          <h4>Pour un bon résultat</h4>
+          <ul>
+            <li>Un seul plat, bien visible et cadré de près</li>
+            <li>Une photo nette et bien éclairée, idéalement vue du dessus</li>
+            <li>Un des 10 plats reconnus : pizza, hamburger, frites, sushi, steak, omelette, salade César, spaghetti bolognaise, riz cantonais, ailes de poulet</li>
+          </ul>
+        </div>
+        <div class="np-act">
+          <button class="btn2 pri" id="np-new">Choisir une autre photo</button>
+          <button class="btn2" data-ex="exemple_pizza.jpg">Essayer la pizza</button>
+          <button class="btn2" data-ex="exemple_sushi.jpg">Essayer les sushis</button>
+        </div>
+      </div>
+
+      <div class="hidden" id="res">
+        <div class="r-top">
+          <div>
+            <p class="r-name" id="plat"></p>
+            <p class="r-sub">Plat identifié par le modèle</p>
+          </div>
+          <div class="conf">
+            <svg class="ring" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="27"/><circle class="fg" id="ringfg" cx="32" cy="32" r="27" stroke-dasharray="169.6" stroke-dashoffset="169.6"/><text x="32" y="32" id="ringtxt"></text></svg>
+            <small>confiance</small>
+          </div>
+        </div>
+        <div class="kcal"><b id="kcal"></b><span>kcal</span></div>
+        <p class="portion" id="portion"></p>
+        <div class="energy" title="Répartition de l'énergie"><i id="ep" style="background:var(--p)"></i><i id="eg" style="background:var(--g)"></i><i id="el" style="background:var(--l)"></i></div>
+        <div class="macros">
+          <div class="macro"><div class="k"><i style="background:var(--p)"></i>Protéines</div><div class="v" id="prot"></div></div>
+          <div class="macro"><div class="k"><i style="background:var(--g)"></i>Glucides</div><div class="v" id="gluc"></div></div>
+          <div class="macro"><div class="k"><i style="background:var(--l)"></i>Lipides</div><div class="v" id="lip"></div></div>
+        </div>
+        <div class="note hidden" id="warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><span>Confiance faible : le plat n'est peut-être pas l'un des 10 plats reconnus. Le résultat est à prendre avec prudence.</span></div>
+        <div class="alts">
+          <h3>Plats les plus probables</h3>
+          <div id="bars"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="blk" id="fonctionnement">
+    <div class="kicker">Fonctionnement</div>
+    <h2>Quatre étapes, en moins d'une seconde</h2>
+    <p class="sub">Les deux réseaux de neurones sont exportés au format ONNX et exécutés dans le navigateur avec ONNX Runtime Web (WebAssembly). La photo ne quitte jamais votre appareil.</p>
+    <div class="pipe">
+      <div class="pst"><span class="n">Étape 1</span><h3>Prétraitement</h3><p>Redimensionnement à 256 px, recadrage central en 224 × 224, normalisation ImageNet, comme pendant l'entraînement.</p></div>
+      <div class="pst"><span class="n">Étape 2</span><h3>Détection</h3><p>Un EfficientNet-B0 ImageNet vérifie que la photo montre de la nourriture. Sinon, aucun plat n'est inventé.</p></div>
+      <div class="pst"><span class="n">Étape 3</span><h3>Classification</h3><p>L'EfficientNet-B0 entraîné sur Food-101 identifie le plat parmi 10 classes, avec un score de confiance.</p></div>
+      <div class="pst"><span class="n">Étape 4</span><h3>Nutrition</h3><p>Les calories et macronutriments sont calculés pour une portion standard, à partir de valeurs moyennes pour 100 g.</p></div>
+    </div>
+  </section>
+
+  <section class="blk" id="modele">
+    <div class="kicker">Modèle</div>
+    <h2>Fiche technique</h2>
+    <p class="sub">Transfer learning sur un réseau pré-entraîné, puis optimisation pour une exécution légère sur le web.</p>
+    <div class="model">
+      <div class="card">
+        <table>
+          <tr><td>Architecture</td><td><b>EfficientNet-B0</b> (torchvision), dernière couche remplacée par 10 sorties</td></tr>
+          <tr><td>Méthode</td><td>Transfer learning depuis ImageNet, fine-tuning complet du réseau</td></tr>
+          <tr><td>Données</td><td>10 classes de <b>Food-101</b> : 7 500 images d'entraînement, 2 500 de test</td></tr>
+          <tr><td>Entraînement</td><td>PyTorch, Adam (lr = 0,001), 3 époques, augmentation (recadrage aléatoire, symétrie), GPU T4 sur Google Colab</td></tr>
+          <tr><td>Détection hors domaine</td><td>Second EfficientNet-B0 ImageNet : score « nourriture » sur les classes alimentaires</td></tr>
+          <tr><td>Déploiement</td><td>Export <b>ONNX</b>, poids en demi-précision (19 Mo au lieu de 37 Mo), <b>ONNX Runtime Web</b></td></tr>
+          <tr><td>Aussi disponible</td><td>API REST <b>FastAPI</b> (<code style="font-size:12px">POST /analyser</code>) dans le dépôt GitHub</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <div class="kicker" style="color:var(--mute)">Précision sur le jeu de test</div>
+        <div class="acc">93,9 %</div>
+        <p class="acc-sub">sur 2 500 photos jamais vues pendant l'entraînement</p>
+        <div class="stack"><span>Python</span><span>PyTorch</span><span>torchvision</span><span>ONNX</span><span>ONNX Runtime Web</span><span>JavaScript</span><span>FastAPI</span><span>Hugging Face</span></div>
+        <ul class="lim">
+          <li>Les valeurs nutritionnelles sont des moyennes pour une portion standard (inspirées de la table Ciqual de l'ANSES) : ce sont des estimations.</li>
+          <li>Seuls 10 plats sont reconnus ; la taille réelle de la portion n'est pas mesurée.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="author">
+    <div>
+      <h2>Dosseh APETI</h2>
+      <p>Développeur Full-Stack &amp; IA, Bachelor 3 à ESIEE-IT. Je recherche une alternance en IA ou en développement full-stack à partir de septembre 2027, en Île-de-France.</p>
+    </div>
+    <div class="cta">
+      <a class="btn pri" href="https://www.linkedin.com/in/dosseh-apeti/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5a2.5 2.5 0 11-.02 5 2.5 2.5 0 01.02-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-1 1.83-2.05 3.77-2.05C20.6 8.65 21 11.2 21 14.5V21h-4v-5.8c0-1.38-.03-3.16-1.93-3.16-1.93 0-2.22 1.5-2.22 3.06V21H9z"/></svg>LinkedIn</a>
+      <a class="btn sec" href="https://github.com/2005-DK" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49v-1.7c-2.78.62-3.37-1.37-3.37-1.37-.46-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.85.09-.66.35-1.12.63-1.37-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.34 9.34 0 015 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9v2.82c0 .27.18.6.69.49A10.26 10.26 0 0022 12.25C22 6.58 17.52 2 12 2z"/></svg>GitHub</a>
+      <a class="btn sec" href="mailto:dossehapeti63@gmail.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Me contacter</a>
+    </div>
+  </section>
+
+  <footer>
+    <span>NutriScan · projet de Dosseh APETI</span>
+    <span>Exemples : jeu de données Food-101 (ETH Zurich) · <a href="https://github.com/2005-DK/nutriscan" target="_blank" rel="noopener">github.com/2005-DK/nutriscan</a></span>
+  </footer>
+</main>
+
+<script>var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";</script>
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
+<script>if (typeof ort === "undefined") { ORT_CDN = "https://unpkg.com/onnxruntime-web@1.20.1/dist/"; document.write('<script src="' + ORT_CDN + 'ort.min.js"><\/script>'); }</script>
+<script>
+const PLATS = ["chicken_wings","fried_rice","spaghetti_bolognese","caesar_salad","steak","omelette","pizza","hamburger","french_fries","sushi"];
+// nom, portion (g), kcal / protéines / glucides / lipides pour 100 g
+const NUTRITION = {
+  chicken_wings:["Ailes de poulet",200,250,24,0,17], fried_rice:["Riz cantonais",300,165,5,25,5],
+  spaghetti_bolognese:["Spaghetti bolognaise",350,140,7,18,4.5], caesar_salad:["Salade César",250,150,8,6,11],
+  steak:["Steak de bœuf",150,200,28,0,10], omelette:["Omelette",150,155,11,0.5,12],
+  pizza:["Pizza",300,250,10,30,10], hamburger:["Hamburger",220,250,13,25,11],
+  french_fries:["Frites",150,290,3.5,36,14], sushi:["Sushi",200,145,6,25,2]
+};
+const MEAN = [0.485,0.456,0.406], STD = [0.229,0.224,0.225];
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 1) => n.toFixed(d).replace(".", ",");
+let session = null, image = null;
+
+// Modèle combiné (classifieur + détecteur), découpé en 3 morceaux réassemblés ici
+async function chargerModele() {
+  const urls = [1, 2, 3].map(i => "nutriscan_v2_part" + i + ".bin");
+  const recu = [0, 0, 0], total = 18752473;
+  let echec = false;
+  const parts = await Promise.all(urls.map(async (u, k) => {
+    const r = await fetch(u);
+    if (!r.ok) { echec = true; throw new Error("fichier " + u + " introuvable"); }
+    const reader = r.body.getReader(), chunks = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done || echec) break;
+      chunks.push(value); recu[k] += value.length;
+      const pc = Math.min(100, 100 * (recu[0] + recu[1] + recu[2]) / total);
+      $("loadbar").style.width = pc + "%";
+      $("loadtxt").textContent = "Téléchargement du modèle : " + Math.round(pc) + " %";
+    }
+    return chunks;
+  }));
+  const buf = new Uint8Array(recu.reduce((a, b) => a + b));
+  let o = 0; for (const chunks of parts) for (const c of chunks) { buf.set(c, o); o += c.length; }
+  $("loadtxt").textContent = "Initialisation…";
+  if (typeof ort === "undefined") throw new Error("le moteur d'exécution (ONNX Runtime) n'a pas pu être chargé");
+  ort.env.wasm.wasmPaths = ORT_CDN;
+  const s = await ort.InferenceSession.create(buf, { executionProviders:["wasm"] });
+  // Préchauffage : une première analyse à vide pour que la vraie soit rapide dès le premier clic
+  await s.run({ image: new ort.Tensor("float32", new Float32Array(3 * 224 * 224), [1, 3, 224, 224]) });
+  return s;
+}
+
+chargerModele().then(s => {
+  session = s;
+  $("load").classList.add("hidden");
+  $("pill").textContent = "Modèle prêt"; $("pill").classList.remove("wait");
+  if (image) analyser();
+}).catch(e => {
+  $("loadbar").parentElement.classList.add("hidden");
+  $("loadtxt").innerHTML = "<span class=\"err\">Le modèle n'a pas pu être chargé (" + e.message + "). Vérifiez votre connexion, puis</span> <button class=\"btn2\" onclick=\"location.reload()\">Réessayer</button>";
+  $("pill").textContent = "Modèle indisponible";
+});
+
+function afficherImage(src) {
+  const img = new Image();
+  img.onload = () => {
+    image = img; $("preview").src = src; $("status").textContent = "";
+    ["preview", "change"].forEach(id => $(id).classList.remove("hidden"));
+    $("dropin").classList.add("hidden");
+    if (session) analyser(); else $("status").textContent = "La photo sera analysée dès que le modèle sera prêt.";
+  };
+  img.onerror = () => erreur("Cette image n'a pas pu être lue par votre navigateur (par exemple au format HEIC). Utilisez une photo JPG ou PNG.");
+  img.src = src;
+}
+function erreur(msg) { $("status").innerHTML = "<span class=\"err\">" + msg + "</span>"; }
+function charger(f) {
+  if (!f) return;
+  if (!f.type.startsWith("image/") && !/\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(f.name)) { erreur("Ce fichier n'est pas une image. Choisissez une photo de plat (JPG ou PNG)."); return; }
+  afficherImage(URL.createObjectURL(f));
+}
+
+function tenseur(img) {
+  // Resize(256) puis CenterCrop(224), comme à l'entraînement
+  const w = img.naturalWidth, h = img.naturalHeight, scale = 256 / Math.min(w, h), cs = 224 / scale;
+  const c = document.createElement("canvas"); c.width = c.height = 224;
+  const ctx = c.getContext("2d"); ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, (w - cs) / 2, (h - cs) / 2, cs, cs, 0, 0, 224, 224);
+  const px = ctx.getImageData(0, 0, 224, 224).data, n = 224 * 224, out = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) out[k * n + i] = (px[i * 4 + k] / 255 - MEAN[k]) / STD[k];
+  return new ort.Tensor("float32", out, [1, 3, 224, 224]);
+}
+
+function montrer(id) { ["empty", "pasplat", "res"].forEach(x => $(x).classList.toggle("hidden", x !== id)); }
+
+async function analyser() {
+  if (!session || !image) return;
+  $("scan").classList.remove("hidden"); $("status").textContent = "Analyse en cours…";
+  await new Promise(r => setTimeout(r, 30));
+  const t0 = performance.now();
+  const out = await session.run({ image: tenseur(image) });
+  const ms = Math.round(performance.now() - t0);
+  await new Promise(r => setTimeout(r, 350));
+  $("scan").classList.add("hidden"); $("status").textContent = "";
+  $("time").textContent = "Analysé en " + ms + " ms"; $("time").classList.remove("hidden");
+
+  const logits = out.logits.data, food = out.food.data[0];
+  const mx = Math.max(...logits), ex = Array.from(logits, v => Math.exp(v - mx)), s = ex.reduce((a, b) => a + b);
+  const p = ex.map(v => v / s), ordre = p.map((v, i) => i).sort((a, b) => p[b] - p[a]);
+  if (food < 0.1 && p[ordre[0]] < 0.95) {
+    $("fpc").textContent = (food < 0.01 ? "< 1" : Math.round(100 * food)) + " %";
+    $("fbar").style.width = "0"; montrer("pasplat");
+    requestAnimationFrame(() => requestAnimationFrame(() => $("fbar").style.width = Math.max(1.5, 100 * food) + "%"));
+    if (window.innerWidth < 880) $("pasplat").scrollIntoView({ behavior:"smooth", block:"start" });
+    return;
+  }
+
+  const [nom, portion, kcal, prot, gluc, lip] = NUTRITION[PLATS[ordre[0]]], f = portion / 100, conf = p[ordre[0]];
+  const gp = prot * f, gg = gluc * f, gl = lip * f, ep = gp * 4, eg = gg * 4, el = gl * 9, et = ep + eg + el;
+  $("plat").textContent = nom;
+  $("ringtxt").textContent = Math.round(100 * conf) + " %";
+  $("kcal").textContent = Math.round(kcal * f);
+  $("portion").textContent = "Pour une portion standard de " + portion + " g";
+  $("prot").innerHTML = fmt(gp) + " g<small>" + Math.round(100 * ep / et) + " %</small>";
+  $("gluc").innerHTML = fmt(gg) + " g<small>" + Math.round(100 * eg / et) + " %</small>";
+  $("lip").innerHTML = fmt(gl) + " g<small>" + Math.round(100 * el / et) + " %</small>";
+  $("bars").innerHTML = ordre.slice(0, 3).map(i =>
+    `<div class="alt"><span>${NUTRITION[PLATS[i]][0]}</span><span class="pc">${fmt(100 * p[i])} %</span><div class="t"><i data-w="${100 * p[i]}"></i></div></div>`).join("");
+  $("warn").classList.toggle("hidden", conf >= 0.5);
+  ["ep", "eg", "el"].forEach(id => $(id).style.width = "0");
+  $("ringfg").style.strokeDashoffset = 169.6;
+  montrer("res");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelectorAll("#bars i").forEach(e => e.style.width = e.dataset.w + "%");
+    $("ep").style.width = 100 * ep / et + "%"; $("eg").style.width = 100 * eg / et + "%"; $("el").style.width = 100 * el / et + "%";
+    $("ringfg").style.strokeDashoffset = 169.6 * (1 - conf);
+  }));
+  if (window.innerWidth < 880) $("res").scrollIntoView({ behavior:"smooth", block:"start" });
+}
+
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = e => { charger(e.target.files[0]); e.target.value = ""; };
+document.querySelectorAll(".ex").forEach(b => b.onclick = () => afficherImage(b.dataset.src));
+document.querySelectorAll("[data-ex]").forEach(b => b.onclick = () => afficherImage(b.dataset.ex));
+$("np-new").onclick = () => $("file").click();
+["dragover", "dragenter"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => charger(e.dataTransfer.files[0]));
+window.addEventListener("paste", e => { const it = [...e.clipboardData.items].find(i => i.type.startsWith("image/")); if (it) charger(it.getAsFile()); });
+</script>
+</body>
+</html>
