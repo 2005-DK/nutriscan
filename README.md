@@ -2,7 +2,9 @@
 
 > Une IA de vision par ordinateur reconnaît le plat sur la photo, puis estime ses **calories, protéines, glucides et lipides**.
 
-![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen)
+![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen) [![Démo en ligne](https://img.shields.io/badge/D%C3%A9mo-en%20ligne-yellow)](https://huggingface.co/spaces/APETI/nutriscan)
+
+**[Essayer la démo en ligne](https://huggingface.co/spaces/APETI/nutriscan)** : envoyez une photo de plat (ou cliquez sur un exemple) et obtenez le résultat en moins d'une demi-seconde. Le modèle est exporté au format ONNX et s'exécute directement dans le navigateur (ONNX Runtime Web) ; un second modèle (EfficientNet-B0 ImageNet) détecte les photos qui ne montrent pas de nourriture.
 
 ## Résultats
 
