@@ -4,7 +4,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue) ![PyTorch](https://img.shields.io/badge/PyTorch-EfficientNet--B0-orange) ![FastAPI](https://img.shields.io/badge/API-FastAPI-009688) ![Précision](https://img.shields.io/badge/Pr%C3%A9cision-93.9%25-brightgreen) [![Démo en ligne](https://img.shields.io/badge/D%C3%A9mo-en%20ligne-yellow)](https://huggingface.co/spaces/APETI/nutriscan)
 
-**[Essayer la démo en ligne](https://huggingface.co/spaces/APETI/nutriscan)** : envoyez une photo de plat (ou cliquez sur un exemple) et obtenez le résultat en moins d'une demi-seconde. Le modèle est exporté au format ONNX et s'exécute directement dans le navigateur (ONNX Runtime Web) ; un second modèle (EfficientNet-B0 ImageNet) détecte les photos qui ne montrent pas de nourriture.
+**[Essayer la démo en ligne](https://huggingface.co/spaces/APETI/nutriscan)** : envoyez une photo de plat (ou cliquez sur un exemple) et obtenez le résultat en moins d'une seconde. Le modèle est exporté au format ONNX et s'exécute directement dans le navigateur (ONNX Runtime Web) ; un second modèle (EfficientNet-B0 ImageNet) détecte les photos qui ne montrent pas de nourriture. Code de la démo : [`demo/`](demo/).
 
 ## Résultats
 
@@ -63,6 +63,7 @@ Ouvrir ensuite **http://localhost:8000/docs** et tester la route `POST /analyser
 nutriscan/
 ├── train.py           # entraînement du modèle (transfer learning)
 ├── main.py            # API FastAPI
+├── demo/              # démo web : export ONNX + page exécutée dans le navigateur
 ├── requirements.txt
 └── README.md
 ```
@@ -71,8 +72,9 @@ nutriscan/
 
 - [ ] Étendre aux 101 plats de Food-101 + plats du quotidien
 - [ ] Estimation de la portion à partir de l'image
-- [ ] Application mobile **Flutter**
-- [ ] Déploiement en ligne (Docker + Hugging Face Spaces / Render)
+- [ ] Application mobile **Flutter** (en cours)
+- [x] Démo en ligne sur [Hugging Face Spaces](https://huggingface.co/spaces/APETI/nutriscan), exécutée dans le navigateur (ONNX)
+- [x] Détection des photos qui ne montrent pas de plat
 
 ## Limites
 
